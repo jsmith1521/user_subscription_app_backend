@@ -8,7 +8,15 @@ use Validator;
 
 class streamAppsController extends Controller
 {
-    public function getStreamApps () {
+    public function getStreamApps (Request $Request) {
+        $UsersController = new UsersController();
+        $UsersController->validateAllData($Request, [
+            'api_access_key' => 'required',
+        ]);
+        $posts = $Request->all();
+        if (env('APP_API_ACCESS_KEY') !== $posts['api_access_key']) {
+            return response()->json('Invalid API Access Key', 422);
+        }
         $StreamApps = StreamApps::all();
         $data = [
             'status'=>200,
@@ -17,7 +25,15 @@ class streamAppsController extends Controller
         return response()->json($data, 200);
     }
 
-    public function getStreamApp (int $userId) {
+    public function getStreamApp (Request $Request, int $userId) {
+        $UsersController = new UsersController();
+        $UsersController->validateAllData($Request, [
+            'api_access_key' => 'required',
+        ]);
+        $posts = $Request->all();
+        if (env('APP_API_ACCESS_KEY') !== $posts['api_access_key']) {
+            return response()->json('Invalid API Access Key', 422);
+        }
         $streamApp = StreamApps::find($userId);
         if(!$streamApp){
             $data = [
@@ -91,7 +107,15 @@ class streamAppsController extends Controller
         return response()->json($data, 200);
     }
 
-    public function deleteStreamApp (int $userId) {
+    public function deleteStreamApp (Request $Request, int $userId) {
+        $UsersController = new UsersController();
+        $UsersController->validateAllData($Request, [
+            'api_access_key' => 'required',
+        ]);
+        $posts = $Request->all();
+        if (env('APP_API_ACCESS_KEY') !== $posts['api_access_key']) {
+            return response()->json('Invalid API Access Key', 422);
+        }
         $StreamApp = StreamApps::find($userId);
         if(!$StreamApp){
             $data = [

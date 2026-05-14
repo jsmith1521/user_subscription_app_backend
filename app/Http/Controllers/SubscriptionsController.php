@@ -8,7 +8,15 @@ use Validator;
 
 class SubscriptionsController extends Controller
 {
-    public function getSubscriptions () {
+    public function getSubscriptions (Request $Request) {
+        $UsersController = new UsersController();
+        $UsersController->validateAllData($Request, [
+            'api_access_key' => 'required',
+        ]);
+        $posts = $Request->all();
+        if (env('APP_API_ACCESS_KEY') !== $posts['api_access_key']) {
+            return response()->json('Invalid API Access Key', 422);
+        }
         $Subscriptions = Subscriptions::all();
         $data = [
             'status'=>200,
@@ -17,7 +25,15 @@ class SubscriptionsController extends Controller
         return response()->json($data, 200);
     }
 
-    public function getSubscription (int $userId) {
+    public function getSubscription (Request $Request, int $userId) {
+        $UsersController = new UsersController();
+        $UsersController->validateAllData($Request, [
+            'api_access_key' => 'required',
+        ]);
+        $posts = $Request->all();
+        if (env('APP_API_ACCESS_KEY') !== $posts['api_access_key']) {
+            return response()->json('Invalid API Access Key', 422);
+        }
         $Subscription = Subscriptions::find($userId);
         if(!$Subscription){
             $data = [
@@ -98,7 +114,15 @@ class SubscriptionsController extends Controller
         return response()->json($data, 200);
     }
 
-    public function deleteSubscription (int $userId) {
+    public function deleteSubscription (Request $Request, int $userId) {
+        $UsersController = new UsersController();
+        $UsersController->validateAllData($Request, [
+            'api_access_key' => 'required',
+        ]);
+        $posts = $Request->all();
+        if (env('APP_API_ACCESS_KEY') !== $posts['api_access_key']) {
+            return response()->json('Invalid API Access Key', 422);
+        }
         $Subscription = Subscriptions::find($userId);
         if(!$Subscription){
             $data = [

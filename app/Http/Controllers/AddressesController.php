@@ -5,21 +5,34 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\Addresses;
 use Validator;
+use App\Http\Controllers\UsersController;
 
 class AddressesController extends Controller
 {
-    public function getAddresses()
+    public function getAddresses(Request $Request)
     {
-        $Addresses = Addresses::join('users', 'users.id', '=', 'useraddresses.userId')->get();
-        $data = [
-            'status' => 200,
-            'Addresses' => $Addresses
-        ];
-        return response()->json($data, 200);
+        $UsersController = new UsersController();
+        $UsersController->validateAllData($Request, [
+            'api_access_key' => 'required',
+        ]);
+        $posts = $Request->all();
+        if (env('APP_API_ACCESS_KEY') !== $posts['api_access_key']) {
+            return response()->json('Invalid API Access Key', 422);
+        }
+        $Addresses = Addresses::rightJoin('users', 'users.id', '=', 'useraddresses.userId')->get();
+        return response()->json($Addresses, 200);
     }
 
-    public function getAddress(int $userId)
+    public function getAddress(Request $Request, int $userId)
     {
+        $UsersController = new UsersController();
+        $UsersController->validateAllData($Request, [
+            'api_access_key' => 'required',
+        ]);
+        $posts = $Request->all();
+        if (env('APP_API_ACCESS_KEY') !== $posts['api_access_key']) {
+            return response()->json('Invalid API Access Key', 422);
+        }
         $Address = Addresses::join('users', 'users.id', '=', 'useraddresses.userId')
             ->where('users.id', '=', $userId)
             ->get();
@@ -112,8 +125,16 @@ class AddressesController extends Controller
         return response()->json($data, 200);
     }
 
-    public function deleteAddress(int $userId)
+    public function deleteAddress(Request $Request, int $userId)
     {
+        $UsersController = new UsersController();
+        $UsersController->validateAllData($Request, [
+            'api_access_key' => 'required',
+        ]);
+        $posts = $Request->all();
+        if (env('APP_API_ACCESS_KEY') !== $posts['api_access_key']) {
+            return response()->json('Invalid API Access Key', 422);
+        }
         $Address = Addresses::find($userId);
         if (!$Address) {
             $data = [

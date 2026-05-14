@@ -11,11 +11,14 @@ Route::get('/user', function (Request $request) {
     return $request->user();
 })->middleware('auth:sanctum');
 
+Route::post('login', [UsersController::class, 'login']);
+
 Route::get('get-users', [UsersController::class, 'getUsers']);
 Route::get('get-user/{id}', [UsersController::class, 'getUser']);
 Route::post('save-user', [UsersController::class, 'saveUser']);
 Route::put('user/edit/{id}', [UsersController::class, 'editUser']);
 Route::delete('user/delete/{id}', [UsersController::class, 'deleteUser']);
+Route::get('get-users-with-addresses-and-subscriptions', [UsersController::class, 'getUsersWithAddressesAndSubscriptions']);
 
 Route::get('get-users-with-addresses', [AddressesController::class, 'getAddresses']);
 Route::get('get-user-with-address/{id}', [AddressesController::class, 'getAddress']);
