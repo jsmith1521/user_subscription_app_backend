@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\Users;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rules\Password;
 use Validator;
 
 class UsersController extends Controller
@@ -21,11 +23,7 @@ class UsersController extends Controller
             rules: $rules
         );
         if ($valid->fails()) {
-            $data = [
-                'status' => 422,
-                'message' => $valid->messages(),
-            ];
-            return response()->json($data, 422);;
+            throw new \Illuminate\Validation\ValidationException($valid);
         }
         return response()->json(true);
     }
@@ -40,8 +38,8 @@ class UsersController extends Controller
     {
         $encryptedData = openssl_encrypt(
             $data,
-            env('APP_CIPHERING'),
-            env('APP_ENCRYPTION_KEY'),
+            config('app.cipher'),
+            config('app.encryption_key'),
             0,
             $iv
         );
@@ -58,8 +56,8 @@ class UsersController extends Controller
     {
         return openssl_decrypt(
             base64_decode($data),
-            env('APP_CIPHERING'),
-            env('APP_ENCRYPTION_KEY'),
+            config('app.cipher'),
+            config('app.encryption_key'),
             0,
             base64_decode($iv)
         );
@@ -71,7 +69,7 @@ class UsersController extends Controller
      */
     private function getIV()
     {
-        $ciphering = env('APP_CIPHERING');
+        $ciphering = config('app.cipher');
         $iv_length = openssl_cipher_iv_length($ciphering);
         return random_bytes($iv_length);
     }
@@ -81,12 +79,12 @@ class UsersController extends Controller
             'api_access_key' => 'required',
         ]);
         $posts = $Request->all();
-        if (env('APP_API_ACCESS_KEY') !== $posts['api_access_key']) {
+        if (config('app.APP_API_ACCESS_KEY') !== $posts['api_access_key']) {
             $data = [
                 'status' => 422,
                 'message' => 'Invalid API Access Key',
             ];
-            return response()->json($data, 422);
+            return response()->json($data);
         }
         $users = Users::all();
         return response()->json($users, 200);
@@ -97,7 +95,7 @@ class UsersController extends Controller
             'api_access_key' => 'required',
         ]);
         $posts = $Request->all();
-        if (env('APP_API_ACCESS_KEY') !== $posts['api_access_key']) {
+        if (config('app.APP_API_ACCESS_KEY') !== $posts['api_access_key']) {
             $data = [
                 'status' => 422,
                 'message' => 'Invalid API Access Key',
@@ -123,49 +121,38 @@ class UsersController extends Controller
         
         $iv = $this->getIV();
         $this->validateAllData($Request, [
-            'firstName' => 'required',
-            'lastName' => 'required',
+            'first_name' => 'required',
+            'last_name' => 'required',
             'email' => 'required|email|unique:users',
-            'password' => 'required|confirmed|min:8',
+            'password' => ['required', 'confirmed', Password::min(8)->mixedCase()->numbers()->symbols()->uncompromised(3)],
+            'password_confirmation' => 'required',
             'api_access_key' => 'required',
         ]);
         $posts = $Request->all();
-        if(env('APP_API_ACCESS_KEY') !== $posts['api_access_key']){
-             $data = [
-                'status' => 422,
-                'message' => 'Invalid API Access Key',
-            ];
-            return response()->json($data, 422);
+        if(config('app.APP_API_ACCESS_KEY') !== $posts['api_access_key']){
+            return response()->json('Invalid API Access Key', 422);
         }
         $password = $this->encryptData($posts['password'], $iv);
         $user = new Users;
-        $user->firstName = $posts['firstName'];
-        $user->lastName = $posts['lastName'];
+        $user->firstName = $posts['first_name'];
+        $user->middleName = $posts['middle_name'];
+        $user->lastName = $posts['last_name'];
+        $user->dob = $posts['dob'];
+        $user->gender = $posts['gender'];
         $user->email = $posts['email'];
         $user->password = $password;
         $user->save();
-        $data = [
-            'status'=>200,
-            'message'=>'user saved successfully',
-            '$posts'=>$posts
-        ];
-        return response()->json($data, 200);
+        return response()->json('user saved successfully', 200);
     }
 
     public function editUser (Request $Request, int $userId) {
-        $valid = Validator::make($Request->all(),
+        $this->validateAllData($Request,
             [
                 'firstName'=>'required',
                 'lastName'=>'required',
             ]
         );
-        if($valid->fails()){
-            $data = [
-                'status'=>422,
-                'users'=>$valid->messages()
-            ];
-            return response()->json($data, 422);
-        }
+
         $user = Users::find($userId);
         if(!$user){
             $data = [
@@ -189,32 +176,24 @@ class UsersController extends Controller
         return response()->json($data, 200);
     }
 
-    public function deleteUser (Request $Request, int $userId) {
+    public function deleteUser (Request $Request) {
         $this->validateAllData($Request, [
             'api_access_key' => 'required',
+            'userId' => 'required',
         ]);
         $posts = $Request->all();
-        if (env('APP_API_ACCESS_KEY') !== $posts['api_access_key']) {
-            $data = [
-                'status' => 422,
-                'message' => 'Invalid API Access Key',
-            ];
-            return response()->json($data, 422);
+        if (config('app.APP_API_ACCESS_KEY') !== $posts['api_access_key']) {
+            return response()->json('Invalid API Access Key', 422);
         }
-        $user = Users::find($userId);
+        $user = Users::find($posts['userId']);
         if(!$user){
-            $data = [
-                'status'=>422,
-                'message'=>'user not found'
-            ];
-            return response()->json($data, 422);
+            return response()->json('user not found', 422);
         }
-        $user->delete();
-        $data = [
-            'status'=>200,
-            'message'=>'user deleted successfully'
-        ];
-        return response()->json($data, 200);
+        $results = $user->delete();
+        if($results){
+            return response()->json('user deleted successfully', 200);
+        }
+        return response()->json('there was an issue deleting the user', 422);
     }
 
     public function login (Request $Request) {
@@ -224,11 +203,7 @@ class UsersController extends Controller
         ]);
         $user = Users::where('email', $Request->email)->first();
         if(!$user){
-            $data = [
-                'status'=>422,
-                'message'=>'user not found'
-            ];
-            return response()->json($data, 422);
+            return response()->json('user not found', 422);
         }
         $decryptedPassword = $this->decryptData($user->password, $this->getIV());
         if($decryptedPassword !== $Request->password){
@@ -238,11 +213,7 @@ class UsersController extends Controller
             ];
             return response()->json($data, 422);
         }
-        $data = [
-            'status'=>200,
-            'message'=>'login successful'
-        ];
-        return response()->json($data, 200);
+        return response()->json($user, 200);
     }
 
     public function getUsersWithAddressesAndSubscriptions (Request $Request) {
@@ -250,16 +221,79 @@ class UsersController extends Controller
             'api_access_key' => 'required',
         ]);
         $posts = $Request->all();
-        if (env('APP_API_ACCESS_KEY') !== $posts['api_access_key']) {
+        if (config('app.APP_API_ACCESS_KEY') !== $posts['api_access_key']) {
             $data = [
                 'status' => 422,
                 'message' => 'Invalid API Access Key',
             ];
             return response()->json($data, 422);
         }
-        $users = Users::leftJoin('useraddresses', 'useraddresses.userId', '=', 'users.id')
-            ->leftJoin('usersubscriptions', 'usersubscriptions.userId', '=', 'users.id')
+
+        $users = DB::table('users as u')
+            ->leftJoin('useraddresses as ua', 'ua.userId', '=', 'u.id')
+            ->leftJoin('usersubscriptions as us', 'us.userId', '=', 'u.id')
+            ->leftJoin('streamapps as sa', 'sa.id', '=', 'us.streamAppId')
+            ->distinct()
+            ->select('u.id', 'u.firstName', 'u.middleName', 'u.lastName', 'u.dob', 'u.gender', 'u.email', 'u.created_at',
+            'ua.streetAddress', 'ua.streetAddress2', 'ua.city', 'ua.state', 'ua.zipcode', 
+            'us.streamAppId', 'us.activeSubscription', 'us.activeSubscriptionActiveDate', 
+            'sa.name as streamAppName', 'sa.url', 'sa.isActive'
+            )
             ->get();
+
+        if (!$users) {
+            $data = [
+                'status' => 422,
+                'message' => 'User info for bar chart not found'
+            ];
+            return response()->json($data, 422);
+        }
+
+        return response()->json($users, 200);
+    }
+
+    public function getUserWithAddressesAndSubscriptions(Request $Request, int $userId)
+    {
+        // $this->validateAllData($Request, [
+        //     'api_access_key' => 'required',
+        // ]);
+        // $posts = $Request->all();
+        // if (config('app.APP_API_ACCESS_KEY') !== $posts['api_access_key']) {
+        //     return response()->json('Invalid API Access Key', 422);
+        // }
+
+        $users = DB::table('users as u')
+            ->leftJoin('useraddresses as ua', 'ua.userId', '=', 'u.id')
+            ->leftJoin('usersubscriptions as us', 'us.userId', '=', 'u.id')
+            ->leftJoin('streamapps as sa', 'sa.id', '=', 'us.streamAppId')
+            ->distinct()
+            ->select(
+                'u.id',
+                'u.firstName',
+                'u.middleName',
+                'u.lastName',
+                'u.dob',
+                'u.gender',
+                'u.email',
+                'u.created_at',
+                'ua.streetAddress',
+                'ua.streetAddress2',
+                'ua.city',
+                'ua.state',
+                'ua.zipcode',
+                'us.streamAppId',
+                'us.activeSubscription',
+                'us.activeSubscriptionActiveDate',
+                'sa.name as streamAppName',
+                'sa.url',
+                'sa.isActive'
+            )
+            ->where('u.id', '=', $userId)
+            ->get();
+
+        if (!$users) {
+            return response()->json('User info not found', 422);
+        }
         return response()->json($users, 200);
     }
 }

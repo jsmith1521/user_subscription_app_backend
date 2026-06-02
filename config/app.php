@@ -95,9 +95,9 @@ return [
     |
     */
 
-    'cipher' => 'AES-256-CBC',
+    'cipher' => env('APP_CIPHERING', 'AES-256-CBC'),
 
-    'key' => env('APP_KEY'),
+    'encryption_key' => env('APP_ENCRYPTION_KEY'),
 
     'previous_keys' => [
         ...array_filter(
@@ -122,5 +122,9 @@ return [
         'driver' => env('APP_MAINTENANCE_DRIVER', 'file'),
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
+
+    'APP_API_ACCESS_KEY' => env('APP_API_ACCESS_KEY'),
+
+    'BCRYPT_ROUNDS' => env('BCRYPT_ROUNDS'),
 
 ];
